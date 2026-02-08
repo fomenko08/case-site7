@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HomaChat</title>
+<style>
+body {
+    font-family: Arial, sans-serif;
+    background: #1e1e1e;
+    color: white;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    justify-content: center;
+}
+#app {
+    width: 400px;
+    background: #2d2d2d;
+    margin-top: 50px;
+    padding: 10px;
+    border-radius: 10px;
+    box-shadow: 0 0 15px #000;
+}
+h1{text-align:center;}
+button,input {
+    padding: 10px;
+    font-size: 16px;
+    margin:2px;
+    border-radius:5px;
+    border:none;
+}
+button {
+    cursor:pointer;
+    background-color:#6c5ce7;
+    color:white;
+}
+#menu,#caseMenu {display:flex; justify-content:space-between; margin-bottom:10px;}
+#chat {height:300px; background:#1a1a1a; padding:10px; overflow-y:auto; border-radius:5px; margin-bottom:10px;}
+#scrollArea {display:flex; overflow:hidden; justify-content:center; margin:10px 0;}
+.scrollItem {width:60px;height:60px;background:#444;margin:0 5px;border-radius:5px;display:flex;align-items:center;justify-content:center;font-size:24px;transition:transform 0.3s;}
+</style>
+</head>
+<body>
+<div id="app">
+<h1>HomaChat 🐹</h1>
+
+<!-- Інтерфейс реєстрації -->
+<div id="registerDiv">
+<p>Введіть свій нікнейм:</p>
+<input type="text" id="nicknameInput" placeholder="Ваш нік">
+<button onclick="registerUser()">Зареєструватися</button>
+</div>
+
+<!-- Головне меню -->
+<div id="menu" style="display:none;">
+<button onclick="showCaseMenu()">🎁 Кейси</button>
+<button onclick="showBalance()">💰 Баланс</button>
+<button onclick="sellItems()">💸 Продати предмети</button>
+</div>
+
+<!-- Меню кейсів -->
+<div id="caseMenu" style="display:none;">
+<button onclick="startCase(25)">🎁 Кейс 25 монет</button>
+<button onclick="startCase(50)">🎁 Кейс 50 монет</button>
+<button onclick="showMainMenu()">⬅ Назад</button>
+</div>
+
+<div id="scrollArea" style="display:none;"></div>
+<div id="chat"></div>
+
+<!-- Звук відкриття кейсу коротший -->
+<audio id="caseSound">
+<source src="https://www.myinstants.com/media/sounds/short-open-case.mp3" type="audio/mpeg">
+</audio>
+
+</div>
+
+<script>
+let users = {}; // Об'єкт для збереження всіх користувачів
+let currentUser = null;
+
+// Реєстрація
+function registerUser(){
+    const nick = document.getElementById('nicknameInput').value.trim();
+    if(nick === ''){
+        alert('Введіть нікнейм!');
+        return;
+    }
+    if(users[nick]){
+        alert('Цей нікнейм вже існує! Придумайте інший.');
+        return;
+    }
+    // Створюємо нового користувача
+    users[nick] = {coins:500, inventory:[]};
+    currentUser = users[nick];
+    document.getElementById('registerDiv').style.display='none';
+    document.getElementById('menu').style.display='flex';
+    addMessage(`👤 Ви зареєстровані як "${nick}"! Баланс: ${currentUser.coins} монет`);
+}
+
+// Показати головне меню
+function showMainMenu(){
+    document.getElementById('menu').style.display = 'flex';
+    document.getElementById('caseMenu').style.display = 'none';
+    document.getElementById('scrollArea').style.display = 'none';
+}
+
+// Показати меню кейсів
+function showCaseMenu(){
+    document.getElementById('menu').style.display = 'none';
+    document.getElementById('caseMenu').style.display = 'flex';
+}
+
+// Показати баланс
+function showBalance() {
+    if(!currentUser) return;
+    addMessage(`💰 У тебе ${currentUser.coins} монет`);
+}
+
+// Відкрити кейс
+function startCase(price){
+    if(!currentUser) return;
+    if(currentUser.coins < price){
+        addMessage("❌ Недостатньо монет");
+        return;
+    }
+    currentUser.coins -= price;
+    document.getElementById('scrollArea').style.display = 'flex';
+    document.getElementById('scrollArea').innerHTML = '';
+    const items = price === 25 ? ["🟫","🟦","🟨"] : ["🟦","🟪","🟨"];
+    for(let i=0;i<15;i++){
+        let div = document.createElement('div');
+        div.className='scrollItem';
+        div.textContent=items[Math.floor(Math.random()*items.length)];
+        document.getElementById('scrollArea').appendChild(div);
+    }
+    // Прокрутка
+    let scrollArea=document.getElementById('scrollArea');
+    let total=0;
+    let scrollInterval=setInterval(()=>{
+        scrollArea.scrollLeft += 20;
+        total += 20;
+        if(total>300){
+            clearInterval(scrollInterval);
+            let finalItem=items[Math.floor(Math.random()*items.length)];
+            currentUser.inventory.push(finalItem);
+            addMessage(`🎁 Кейс за ${price} монет відкрито! Випало: ${finalItem}\n💰 Залишок: ${currentUser.coins}`);
+            document.getElementById('caseSound').play();
+        }
+    },50);
+}
+
+// Продати предмети
+function sellItems(){
+    if(!currentUser) return;
+    if(currentUser.inventory.length===0){
+        addMessage("🛒 У тебе немає предметів для продажу");
+        return;
+    }
+    let earned = currentUser.inventory.length*20; // +20 монет за предмет
+    currentUser.coins += earned;
+    addMessage(`💸 Ти продав ${currentUser.inventory.length} предметів і отримав ${earned} монет`);
+    currentUser.inventory=[];
+}
+
+// Додати повідомлення в чат
+function addMessage(text){
+    const chat=document.getElementById('chat');
+    chat.innerHTML+=`<p>${text}</p>`;
+    chat.scrollTop=chat.scrollHeight;
+}
+</script>
+</body>
+</html>
